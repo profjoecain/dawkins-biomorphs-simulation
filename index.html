@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Biomorphs 2.0</title>
+<meta name="claude:search" content="A browser recreation of Richard Dawkins's Blind Watchmaker biomorph program, an artificial selection simulation. You pick one of eight mutant offspring each generation and watch tree-like line drawings evolve into insects, ferns and other shapes. Purple line drawings on white in UCL colours, in a breeding grid, with a gene readout and a clickable fossil record of ancestors.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fafafa,#361a54);--ink:light-dark(#361a54,#fafafa);--soft:light-dark(#eedeff,#2a1342);--line:light-dark(#ddbdff,#5a4377);--acc:light-dark(#993bff,#ba82ff);--mut:light-dark(#5e4b75,#c9b8dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+main{max-width:1240px;margin:0 auto;padding:16px}
+button,select{font:inherit;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="pjc-hdr" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;max-width:1240px;margin:0 auto 1cm;padding:6px max(5vw,16px);font:10pt/1.4 Helvetica,Arial,sans-serif;color:inherit"><span>Professor Joe Cain</span><a href="https://profjoecain.net" style="color:inherit;text-decoration:none">profjoecain.net</a></div>
+<main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;margin-bottom:14px}
+h1{font-size:clamp(30px,5vw,48px)}
+.sub{color:var(--mut);margin:6px 0 0;max-width:62ch}
+.gen{font-family:"Space Grotesk",sans-serif;font-size:15px;color:var(--mut)}
+.gen b{font-size:34px;color:var(--ink);display:block;line-height:1}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--line);padding:6px;border-radius:14px}
+#grid canvas{width:100%;aspect-ratio:1;background:var(--bg);border-radius:8px;display:block;cursor:pointer;transition:box-shadow .15s}
+#grid canvas:hover{box-shadow:inset 0 0 0 2px var(--acc)}
+#grid canvas.parent{box-shadow:inset 0 0 0 3px var(--ink);cursor:default}
+.hint{font-size:14px;color:var(--mut);margin:8px 2px 0}
+aside{display:grid;gap:14px;align-content:start}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+.ctl input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+h2{font-size:20px;margin-bottom:6px}
+#genes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;font-size:14px}
+#genes div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0}
+#genes span{color:var(--mut)}#genes b{font-variant-numeric:tabular-nums}
+#genes .chg b{color:var(--acc)}
+</style>
+<header>
+<div>
+<h1>Biomorphs 2.0</h1>
+<p class="sub"><strong>Biomorphs 2.0</strong>: A re-imagining for the “biomorphs” experiment proposed in Richard Dawkins (1986) <em>Blind Watchmaker</em>. Selection is the only thing steering the lineage.</p>
+<p class="sub"><strong>Instruction</strong>: The parent sits in the centre; tap any of its eight mutant children to make it the next parent.</p>
+</div>
+<div class="gen"><b id="gnum">0</b>generations</div>
+</header>
+<div class="wrap">
+<section>
+<div id="grid" role="group" aria-label="Parent and offspring"></div>
+<p class="hint">Each child differs from the parent by one mutation: a single gene nudged up or down by one step.</p>
+</section>
+<aside>
+<!-- STS stands for 'science and technology studies' and UCL stands for 'University College London'. -->
+<div class="ctl">
+<button id="undo">Undo</button>
+<button id="dot">Start from a dot</button>
+<button id="tree">Start from a tree</button>
+<button id="rand">Random</button>
+</div>
+<div class="ctl">
+<label><input type="checkbox" id="seg"> Segmentation genes</label>
+<label><input type="checkbox" id="same"> Same scale for all</label>
+</div>
+<div>
+<h2>Genome</h2>
+<div id="genes"></div>
+</div>
+</aside>
+</div>
+</main>
+
+<style>
+.fossil{max-width:1240px;margin:8px auto 40px;padding:0 16px}
+#fos{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px;scroll-snap-type:x mandatory}
+#fos canvas{flex:none;width:72px;height:72px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;scroll-snap-align:start}
+#fos canvas:hover{border-color:var(--acc)}
+.note{font-size:14px;color:var(--mut);max-width:75ch}
+</style>
+<section class="fossil">
+<h2>Fossil record</h2>
+<p class="note">Every ancestor along the line you chose. Tap one to go back and branch from there.</p>
+<div id="fos"></div>
+<p class="note">How it works: genes 1–8 set the horizontal and vertical lengths of branches in eight directions; gene 9 sets recursion depth, so the drawing is a binary tree of up to 2<sup>depth</sup> lines, mirror-symmetric by construction (the "embryology" Dawkins described in <em>The Blind Watchmaker</em>, 1986, and "The Evolution of Evolvability", 1988). The optional segmentation genes repeat the body down its length, like the later 16-gene version of his program.</p>
+</section>
+<style>.credit{max-width:1240px;margin:0 auto;padding:16px 16px 32px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}.credit a{color:inherit}</style>
+<footer class="credit">This simulation was created using Claude Opus 5.5 in December 2026 by Professor Joe Cain &lt;<a href="https://profjoecain.net" style="color:inherit">https://profjoecain.net</a>&gt;. It is copyright Joe Cain 2026. This simulation is available to use under Creative Commons CC-BY-NC-ND.</footer>
+
+<script>
+{
+const G=document.getElementById('grid'),F=document.getElementById('fos'),GN=document.getElementById('genes');
+const segBox=document.getElementById('seg'),sameBox=document.getElementById('same');
+const NAMES=['g1','g2','g3','g4','g5','g6','g7','g8','Depth','Segments','Seg. gap'];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const LIM=i=>i<8?[-9,9]:i===8?[1,10]:i===9?[1,8]:[1,12];
+let parent,children=[],history=[],gen=0,lastChanged=-1;
+
+function lines(g){
+  const dx=[-g[1],-g[0],0,g[0],g[1],g[2],0,-g[2]];
+  const dy=[g[5],g[4],g[3],g[4],g[5],g[6],g[7],g[6]];
+  const out=[];
+  const segs=segBox.checked?g[9]:1,gap=g[10];
+  for(let s=0;s<segs;s++){
+    const oy=-s*gap*3;
+    (function tree(x,y,len,dir){
+      dir=(dir+8)%8;
+      const nx=x+len*dx[dir],ny=y+len*dy[dir];
+      out.push(x,y,nx,ny);
+      if(len>1){tree(nx,ny,len-1,dir-1);tree(nx,ny,len-1,dir+1)}
+    })(0,oy,g[8],2);
+  }
+  return out;
+}
+function box(L){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<L.length;i+=2){a=Math.min(a,L[i]);c=Math.max(c,L[i]);b=Math.min(b,L[i+1]);d=Math.max(d,L[i+1])}return[a,b,c,d]}
+function draw(cv,g,scale){
+  const r=devicePixelRatio||1,w=cv.clientWidth||72,h=cv.clientHeight||72;
+  cv.width=w*r;cv.height=h*r;
+  const x=cv.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);
+  const L=lines(g),[a,b,c,d]=box(L);
+  const span=Math.max(c-a,d-b,1),k=scale?Math.min(scale,(Math.min(w,h)*.86)/span):(Math.min(w,h)*.86)/span;
+  const cx=(a+c)/2,cy=(b+d)/2;
+  x.strokeStyle=getComputedStyle(document.body).color;x.lineWidth=Math.max(.6,Math.min(1.6,w/160));x.lineCap='round';
+  x.beginPath();
+  for(let i=0;i<L.length;i+=4){x.moveTo(w/2+(L[i]-cx)*k,h/2-(L[i+1]-cy)*k);x.lineTo(w/2+(L[i+2]-cx)*k,h/2-(L[i+3]-cy)*k)}
+  x.stroke();
+}
+function mutate(g){
+  const n=g.slice(),act=segBox.checked?11:9;
+  let i,v;
+  do{i=Math.floor(Math.random()*act);v=clamp(n[i]+(Math.random()<.5?-1:1),...LIM(i))}while(v===n[i]);
+  n[i]=v;return{g:n,i};
+}
+function breed(){children=[];for(let k=0;k<8;k++)children.push(mutate(parent))}
+const cells=[];
+for(let k=0;k<9;k++){const c=document.createElement('canvas');c.tabIndex=0;G.appendChild(c);cells.push(c)}
+cells.forEach((c,k)=>{
+  const pick=()=>{if(k===4)return;const ch=children[k<4?k:k-1];history.push({g:parent,gen});parent=ch.g;lastChanged=ch.i;gen++;breed();render()};
+  c.addEventListener('click',pick);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}});
+});
+function render(){
+  document.getElementById('gnum').textContent=gen;
+  const all=[...children.slice(0,4).map(c=>c.g),parent,...children.slice(4).map(c=>c.g)];
+  let scale=0;
+  if(sameBox.checked){const w=cells[0].clientWidth;let mx=1;all.forEach(g=>{const[a,b,c,d]=box(lines(g));mx=Math.max(mx,c-a,d-b)});scale=(w*.86)/mx}
+  all.forEach((g,k)=>{cells[k].classList.toggle('parent',k===4);cells[k].setAttribute('aria-label',k===4?'Parent':'Child '+(k<4?k+1:k));draw(cells[k],g,scale)});
+  const n=segBox.checked?11:9;
+  GN.innerHTML=parent.slice(0,n).map((v,i)=>`<div class="${i===lastChanged?'chg':''}"><span>${NAMES[i]}</span><b>${v}</b></div>`).join('');
+  F.innerHTML='';
+  history.concat([{g:parent,gen}]).forEach((h,j)=>{
+    const c=document.createElement('canvas');c.title='Generation '+h.gen;F.appendChild(c);draw(c,h.g,0);
+    c.onclick=()=>{if(j===history.length)return;parent=h.g;gen=h.gen;history=history.slice(0,j);lastChanged=-1;breed();render()};
+  });
+  F.scrollLeft=F.scrollWidth;
+}
+function start(g){parent=g;history=[];gen=0;lastChanged=-1;breed();render()}
+const DOT=[0,0,0,1,0,0,0,0,1,1,4];
+const TREE=[-1,-1,-1,-1,-1,0,1,-1,6,1,4].map((v,i)=>i<8?[1,2,1,3,2,1,-1,-2][i]:v);
+document.getElementById('dot').onclick=()=>start(DOT.slice());
+document.getElementById('tree').onclick=()=>start(TREE.slice());
+document.getElementById('rand').onclick=()=>start([...Array(8)].map(()=>Math.floor(Math.random()*13)-6).concat([4+Math.floor(Math.random()*5),1+Math.floor(Math.random()*4),2+Math.floor(Math.random()*6)]));
+document.getElementById('undo').onclick=()=>{const h=history.pop();if(!h)return;parent=h.g;gen=h.gen;lastChanged=-1;breed();render()};
+segBox.onchange=()=>{breed();render()};sameBox.onchange=render;
+const ro=new ResizeObserver(()=>render());ro.observe(G);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
+new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+start(TREE.slice());
+}
+</script>
+</body>
+</html>
